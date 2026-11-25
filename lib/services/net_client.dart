@@ -138,7 +138,7 @@ class NetClient {
       }
     }
 
-    throw dartError ?? const HttpException('Network request failed');
+    throw dartError;
   }
 
   static Future<String?> _fetchWithWindowsCurl(
