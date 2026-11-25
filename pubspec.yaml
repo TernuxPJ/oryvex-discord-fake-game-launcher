@@ -26,8 +26,17 @@ flutter:
     - assets/logo/oryvex_logo_256.png
     - assets/logo/oryvex_logo_64.png
     - assets/logo/oryvex_logo.svg
+    - assets/data/detectable_fallback.json
 
   fonts:
+    - family: InterDisplay
+      fonts:
+        - asset: assets/fonts/InterDisplay-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/InterDisplay-Bold.otf
+          weight: 700
+        - asset: assets/fonts/InterDisplay-ExtraBold.otf
+          weight: 800
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.otf
@@ -40,11 +49,11 @@ flutter:
           weight: 700
         - asset: assets/fonts/Inter-ExtraBold.otf
           weight: 800
-    - family: DejaVuSansMono
+    - family: LiberationMono
       fonts:
-        - asset: assets/fonts/DejaVuSansMono.ttf
+        - asset: assets/fonts/LiberationMono-Regular.ttf
           weight: 400
-        - asset: assets/fonts/DejaVuSansMono-Bold.ttf
+        - asset: assets/fonts/LiberationMono-Bold.ttf
           weight: 700
     - family: NotoSansArabic
       fonts:

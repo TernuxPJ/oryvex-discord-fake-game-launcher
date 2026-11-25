@@ -86,6 +86,12 @@ class _LauncherScreenState extends State<LauncherScreen> {
         }
       });
     }
+    if (_launcher.databaseGames.isNotEmpty) {
+      _log(
+        'Catalog ready (${_launcher.databaseGames.length} games loaded). Syncing live Discord DB...',
+        level: LogLevel.info,
+      );
+    }
 
     await _syncDatabase(silentIfUnchanged: false);
     unawaited(_checkForUpdates(manual: false));
@@ -108,12 +114,13 @@ class _LauncherScreenState extends State<LauncherScreen> {
         );
       }
     } catch (e) {
-      _log('Could not sync Discord API: $e', level: LogLevel.error);
       if (_launcher.databaseGames.isNotEmpty) {
         _log(
-          'Using cached local database (${_launcher.databaseGames.length} games).',
+          'Live Discord API unreachable right now; using local catalog (${_launcher.databaseGames.length} games ready).',
           level: LogLevel.warning,
         );
+      } else {
+        _log('Could not sync Discord API: $e', level: LogLevel.error);
       }
     } finally {
       if (mounted) setState(() => _isSyncing = false);
@@ -147,10 +154,30 @@ class _LauncherScreenState extends State<LauncherScreen> {
     }
   }
 
-  Future<void> _openAddModal() async {
-    await showDialog<void>(
+  Future<void> _showAnimatedModal(Widget child) async {
+    await showGeneralDialog<void>(
       context: context,
-      builder: (_) => AddGameDialog(
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black.withValues(alpha: 0.65),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, __, ___) => child,
+      transitionBuilder: (_, anim, __, dialog) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            child: dialog,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openAddModal() async {
+    await _showAnimatedModal(
+      AddGameDialog(
         databaseGames: _launcher.databaseGames,
         existingKeys: _myGames.map((g) => g.gameKey).toSet(),
         onAddGame: _addGameToLibrary,

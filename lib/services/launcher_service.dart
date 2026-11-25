@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart' show rootBundle;
+import 'net_client.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -167,32 +168,44 @@ class LauncherService {
 
   Future<void> loadLocalDatabaseCache() async {
     final file = await _gameListFile();
-    if (!await file.exists()) return;
+    if (await file.exists()) {
+      try {
+        final raw = await file.readAsString();
+        final parsed = _parseDetectableJson(raw);
+        if (parsed.isNotEmpty) {
+          _databaseCache = parsed;
+          return;
+        }
+      } catch (_) {
+        // Fall through to bundled starter catalog.
+      }
+    }
+
+    // Load bundled offline starter catalog so the app is usable immediately
+    // even before Discord API finishes syncing or when offline.
     try {
-      final raw = await file.readAsString();
-      _databaseCache = _parseDetectableJson(raw);
+      final bundled = await rootBundle.loadString('assets/data/detectable_fallback.json');
+      final parsed = _parseDetectableJson(bundled);
+      if (parsed.isNotEmpty) {
+        _databaseCache = parsed;
+      }
     } catch (_) {
-      // Keep previous cache if local file is unreadable.
+      // Ignore if asset is unavailable in unit tests.
     }
   }
 
   Future<SyncResult> syncGameList() async {
     final file = await _gameListFile();
-    final response = await http.get(
-      Uri.parse(AppConfig.discordDetectableUrl),
+    final body = await NetClient.getText(
+      AppConfig.discordDetectableUrl,
       headers: {
         'User-Agent': 'OryvexDiscordFakeGameLauncher/${AppConfig.appVersion}',
         'Accept': 'application/json',
       },
-    ).timeout(const Duration(seconds: 25));
+      timeout: const Duration(seconds: 25),
+    );
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException(
-        'Discord API returned ${response.statusCode} ${response.reasonPhrase ?? ''}',
-      );
-    }
-
-    final remoteTrimmed = response.body.trim();
+    final remoteTrimmed = body.trim();
     String? localTrimmed;
     if (await file.exists()) {
       try {

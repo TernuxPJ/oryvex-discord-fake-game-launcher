@@ -1,28 +1,26 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
-
 import '../config/app_config.dart';
 import '../models/game_entry.dart';
+import 'net_client.dart';
 
 class UpdateService {
   const UpdateService();
 
   Future<UpdateInfo?> checkForUpdate() async {
     try {
-      final response = await http.get(
-        Uri.parse(AppConfig.githubLatestReleaseApi),
+      final body = await NetClient.getText(
+        AppConfig.githubLatestReleaseApi,
         headers: {
           'User-Agent': 'OryvexDiscordFakeGameLauncher/${AppConfig.appVersion}',
           'Accept': 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
         },
-      ).timeout(const Duration(seconds: 12));
+        timeout: const Duration(seconds: 15),
+      );
 
-      if (response.statusCode != 200) return null;
-
-      final data = jsonDecode(response.body);
+      final data = jsonDecode(body);
       if (data is! Map<String, dynamic>) return null;
 
       final tagName = (data['tag_name'] ?? '').toString().trim();

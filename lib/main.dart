@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'config/app_config.dart';
 import 'screens/launcher_screen.dart';
+import 'services/net_client.dart';
 import 'theme/oryvex_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await NetClient.initialize();
   runApp(const OryvexLauncherApp());
 }
 

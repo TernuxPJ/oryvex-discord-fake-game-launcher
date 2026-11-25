@@ -26,90 +26,127 @@ class TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: const BoxDecoration(
-        color: OryvexColors.bgBase,
-        border: Border(
-          bottom: BorderSide(color: OryvexColors.borderMuted, width: 1),
-        ),
-      ),
-      child: Row(
-        children: [
-          const OryvexLogoMark(size: 34),
-          const SizedBox(width: 12),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final busy = isSyncing || isCheckingUpdate;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          height: 62,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                OryvexColors.bgSurface,
+                OryvexColors.bgBase,
+              ],
+            ),
+            border: Border(
+              bottom: BorderSide(color: OryvexColors.borderMuted, width: 1),
+            ),
+          ),
+          child: Row(
             children: [
-              Row(
+              const OryvexLogoMark(size: 34),
+              const SizedBox(width: 12),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'ORYVEX',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                      color: OryvexColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: OryvexColors.blueDeep.withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: OryvexColors.borderStrong),
-                    ),
-                    child: const Text(
-                      'v${AppConfig.appVersion}',
-                      style: TextStyle(
-                        fontFamily: OryvexTheme.fontMono,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: OryvexColors.cyanAccent,
+                  Row(
+                    children: [
+                      Text(
+                        'ORYVEX',
+                        style: OryvexTheme.display(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.4,
+                        ),
                       ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: OryvexColors.blueDeep.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: OryvexColors.borderStrong),
+                        ),
+                        child: Text(
+                          'v${AppConfig.appVersion}',
+                          style: OryvexTheme.mono(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: OryvexColors.cyanAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  const Text(
+                    'Discord Fake Game Launcher',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: OryvexColors.textMuted,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 1),
-              const Text(
-                'Discord Fake Game Launcher',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: OryvexColors.textMuted,
+              const Spacer(),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.92, end: 1.0).animate(anim),
+                    child: child,
+                  ),
                 ),
+                child: runningCount > 0
+                    ? Padding(
+                        key: const ValueKey('running_pill'),
+                        padding: const EdgeInsets.only(right: 10),
+                        child: _RunningPill(
+                          count: runningCount,
+                          onStopAll: onStopAllPressed,
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('no_running')),
+              ),
+              _TopActionChip(
+                icon: Icons.storage_rounded,
+                label: databaseCount > 0 ? '$databaseCount Games' : 'Sync DB',
+                busy: isSyncing,
+                onTap: isSyncing ? null : onSyncPressed,
+                tooltip: 'Sync Discord detectable games database',
+              ),
+              const SizedBox(width: 8),
+              _TopActionChip(
+                icon: Icons.system_update_alt_rounded,
+                label: isCheckingUpdate ? 'Checking' : 'Updates',
+                busy: isCheckingUpdate,
+                onTap: isCheckingUpdate ? null : onCheckUpdatePressed,
+                tooltip: 'Check GitHub Releases for a newer version',
               ),
             ],
           ),
-          const Spacer(),
-          if (runningCount > 0) ...[
-            _RunningPill(
-              count: runningCount,
-              onStopAll: onStopAllPressed,
-            ),
-            const SizedBox(width: 10),
-          ],
-          _TopActionChip(
-            icon: Icons.storage_rounded,
-            label: databaseCount > 0 ? '$databaseCount Games' : 'Sync DB',
-            busy: isSyncing,
-            onTap: isSyncing ? null : onSyncPressed,
-            tooltip: 'Sync Discord detectable games database',
-          ),
-          const SizedBox(width: 8),
-          _TopActionChip(
-            icon: Icons.system_update_alt_rounded,
-            label: isCheckingUpdate ? 'Checking' : 'Updates',
-            busy: isCheckingUpdate,
-            onTap: isCheckingUpdate ? null : onCheckUpdatePressed,
-            tooltip: 'Check GitHub Releases for a newer version',
-          ),
-        ],
-      ),
+        ),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          height: busy ? 2 : 0,
+          child: busy
+              ? const LinearProgressIndicator(
+                  minHeight: 2,
+                  backgroundColor: OryvexColors.bgBase,
+                  valueColor: AlwaysStoppedAnimation<Color>(OryvexColors.cyanAccent),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 }
@@ -159,7 +196,7 @@ class _RunningPill extends StatelessWidget {
             child: Tooltip(
               message: 'Stop all running fake processes',
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: OryvexColors.dangerSoft,
                   borderRadius: BorderRadius.circular(12),
@@ -181,7 +218,7 @@ class _RunningPill extends StatelessWidget {
   }
 }
 
-class _TopActionChip extends StatelessWidget {
+class _TopActionChip extends StatefulWidget {
   const _TopActionChip({
     required this.icon,
     required this.label,
@@ -197,46 +234,66 @@ class _TopActionChip extends StatelessWidget {
   final String tooltip;
 
   @override
+  State<_TopActionChip> createState() => _TopActionChipState();
+}
+
+class _TopActionChipState extends State<_TopActionChip> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: OryvexColors.bgSurface,
-        borderRadius: BorderRadius.circular(9),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(9),
-          hoverColor: OryvexColors.bgHover,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: OryvexColors.borderMuted),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (busy)
-                  const SizedBox(
-                    width: 13,
-                    height: 13,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: OryvexColors.cyanAccent,
-                    ),
-                  )
-                else
-                  Icon(icon, size: 15, color: OryvexColors.skyLight),
-                const SizedBox(width: 7),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: OryvexColors.textPrimary,
+      message: widget.tooltip,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedScale(
+          scale: _hovered && widget.onTap != null ? 1.02 : 1.0,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
+          child: Material(
+            color: _hovered ? OryvexColors.bgHover : OryvexColors.bgSurface,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              onTap: widget.onTap,
+              borderRadius: BorderRadius.circular(10),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _hovered
+                        ? OryvexColors.borderStrong
+                        : OryvexColors.borderMuted,
                   ),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.busy)
+                      const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: OryvexColors.cyanAccent,
+                        ),
+                      )
+                    else
+                      Icon(widget.icon, size: 15, color: OryvexColors.skyLight),
+                    const SizedBox(width: 7),
+                    Text(
+                      widget.label,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: OryvexColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

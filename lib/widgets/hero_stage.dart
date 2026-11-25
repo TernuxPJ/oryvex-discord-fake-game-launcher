@@ -36,9 +36,23 @@ class HeroStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 300),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(
+          begin: const Offset(0, 0.03),
+          end: Offset.zero,
+        ).animate(animation);
+        final scale = Tween<double>(begin: 0.985, end: 1.0).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: slide,
+            child: ScaleTransition(scale: scale, child: child),
+          ),
+        );
+      },
       child: selectedGame == null
           ? _buildEmptyState()
           : _buildGameStage(selectedGame!),
@@ -71,9 +85,10 @@ class HeroStage extends StatelessWidget {
                 'Oryvex Fake Game Engine',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 24,
+                  fontFamily: OryvexTheme.fontDisplay,
+                  fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
+                  letterSpacing: -0.5,
                   color: OryvexColors.textPrimary,
                 ),
               ),
@@ -246,7 +261,8 @@ class HeroStage extends StatelessWidget {
             Text(
               game.name,
               style: const TextStyle(
-                fontSize: 30,
+                fontFamily: OryvexTheme.fontDisplay,
+                fontSize: 32,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.6,
                 color: OryvexColors.textPrimary,

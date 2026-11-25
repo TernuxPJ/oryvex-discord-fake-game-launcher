@@ -28,8 +28,8 @@ class _ActivityConsoleState extends State<ActivityConsole> {
         if (_scrollController.hasClients) {
           _scrollController.animateTo(
             _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
           );
         }
       });
@@ -55,10 +55,23 @@ class _ActivityConsoleState extends State<ActivityConsole> {
     }
   }
 
+  String _tagForLevel(LogLevel level) {
+    switch (level) {
+      case LogLevel.success:
+        return 'OK';
+      case LogLevel.warning:
+        return 'WARN';
+      case LogLevel.error:
+        return 'ERR';
+      case LogLevel.info:
+        return 'INFO';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 175,
+      height: 176,
       decoration: const BoxDecoration(
         color: OryvexColors.bgBase,
         border: Border(
@@ -68,7 +81,7 @@ class _ActivityConsoleState extends State<ActivityConsole> {
       child: Column(
         children: [
           Container(
-            height: 34,
+            height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: const BoxDecoration(
               color: OryvexColors.bgSurface,
@@ -89,8 +102,24 @@ class _ActivityConsoleState extends State<ActivityConsole> {
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
+                    letterSpacing: 1.15,
                     color: OryvexColors.textMuted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: OryvexColors.bgElevated,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    '${widget.logs.length}',
+                    style: OryvexTheme.mono(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: OryvexColors.textSecondary,
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -129,8 +158,9 @@ class _ActivityConsoleState extends State<ActivityConsole> {
                     itemCount: widget.logs.length,
                     itemBuilder: (context, index) {
                       final entry = widget.logs[index];
+                      final color = _colorForLevel(entry.level);
                       return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        padding: const EdgeInsets.symmetric(vertical: 2.5),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -141,12 +171,34 @@ class _ActivityConsoleState extends State<ActivityConsole> {
                                 color: OryvexColors.textMuted,
                               ),
                             ),
+                            Container(
+                              width: 38,
+                              margin: const EdgeInsets.only(right: 8, top: 1),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 0.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                _tagForLevel(entry.level),
+                                textAlign: TextAlign.center,
+                                style: OryvexTheme.mono(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: color,
+                                ),
+                              ),
+                            ),
                             Expanded(
                               child: SelectableText(
                                 entry.message,
                                 style: OryvexTheme.mono(
                                   fontSize: 11.5,
-                                  color: _colorForLevel(entry.level),
+                                  color: color,
+                                  height: 1.35,
                                 ),
                               ),
                             ),
