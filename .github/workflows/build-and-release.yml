@@ -44,8 +44,8 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          git config user.name "oryvexofficial"
-          git config user.email "oryvex_official@proton.me"
+          git config user.name "TernuxPJ"
+          git config user.email "hyeaerserver@gmail.com"
           git fetch --tags --force
 
           $latestTag = git tag --list "v*" --sort=-v:refname | Select-Object -First 1

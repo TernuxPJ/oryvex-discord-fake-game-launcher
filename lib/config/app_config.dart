@@ -4,7 +4,7 @@ class AppConfig {
   static const String brandName = 'Oryvex';
   static const String appName = 'Oryvex Discord Fake Game Launcher';
   static const String shortName = 'Oryvex Launcher';
-  static const String supportEmail = 'oryvex_official@proton.me';
+  static const String supportEmail = 'hyeaerserver@gmail.com';
 
   /// Build-time version injected by GitHub Actions via --dart-define=APP_VERSION=x.y.z
   static const String appVersion = String.fromEnvironment(
@@ -13,7 +13,7 @@ class AppConfig {
   );
 
   /// GitHub repository used for auto-update checks
-  static const String githubOwner = 'oryvexofficial';
+  static const String githubOwner = 'TernuxPJ';
   static const String githubRepo = 'oryvex-discord-fake-game-launcher';
 
   static const String discordDetectableUrl =
