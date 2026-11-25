@@ -1,0 +1,39 @@
+name: Oryvex CI Check (Pull Requests)
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  verify-windows-build:
+    name: Analyze & Build Windows Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare Windows runner & dependencies
+        shell: pwsh
+        run: |
+          flutter config --enable-windows-desktop
+          flutter create --platforms=windows --project-name=oryvex_discord_fake_game_launcher .
+          flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Flutter Windows & native DummyGame
+        shell: pwsh
+        run: |
+          flutter build windows --release --dart-define="APP_VERSION=0.0.0-pr"
+          cmake -S windows/dummy_game -B build/dummy_game -A x64
+          cmake --build build/dummy_game --config Release

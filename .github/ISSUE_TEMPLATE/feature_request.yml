@@ -1,0 +1,11 @@
+name: Feature Request
+description: Suggest a new feature for Oryvex Discord Fake Game Launcher
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Feature Description
+      description: Describe what you want added to Oryvex Discord Fake Game Launcher.
+    validations:
+      required: true
