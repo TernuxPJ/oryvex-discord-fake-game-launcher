@@ -1,0 +1,199 @@
+name: Oryvex Auto Tag, Build & Release (Windows Flutter)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Semantic version bump type'
+        required: false
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oryvex-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  auto-tag-build-release:
+    name: Auto-Tag, Build Flutter Windows & Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository (full history & tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Calculate & push next SemVer tag automatically
+        id: version
+        shell: pwsh
+        run: |
+          git config user.name "TernuxPJ"
+          git config user.email "hyeaerserver@gmail.com"
+          git fetch --tags --force
+
+          $latestTag = git tag --list "v*" --sort=-v:refname | Select-Object -First 1
+          $commitMsg = git log -1 --pretty=%B
+          $bump = "${{ github.event.inputs.bump }}"
+          if ([string]::IsNullOrWhiteSpace($bump)) {
+            if ($commitMsg -match '\[major\]') {
+              $bump = "major"
+            } elseif ($commitMsg -match '\[minor\]') {
+              $bump = "minor"
+            } else {
+              $bump = "patch"
+            }
+          }
+
+          if ([string]::IsNullOrWhiteSpace($latestTag)) {
+            $nextVersion = "1.0.0"
+          } elseif ($latestTag -match '^v(\d+)\.(\d+)\.(\d+)$') {
+            $major = [int]$Matches[1]
+            $minor = [int]$Matches[2]
+            $patch = [int]$Matches[3]
+
+            switch ($bump) {
+              "major" { $major++; $minor = 0; $patch = 0 }
+              "minor" { $minor++; $patch = 0 }
+              default { $patch++ }
+            }
+            $nextVersion = "$major.$minor.$patch"
+          } else {
+            $nextVersion = "1.0.0"
+          }
+
+          $nextTag = "v$nextVersion"
+          Write-Host "Latest tag: '$latestTag' | Bump: '$bump' | Next tag: '$nextTag'"
+
+          git tag -a "$nextTag" -m "Oryvex Discord Fake Game Launcher $nextTag"
+          git push origin "$nextTag"
+
+          "version=$nextVersion" >> $env:GITHUB_OUTPUT
+          "tag=$nextTag" >> $env:GITHUB_OUTPUT
+
+      - name: Setup Flutter (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable Windows Desktop & scaffold runner if needed
+        shell: pwsh
+        run: |
+          flutter config --enable-windows-desktop
+          flutter create --platforms=windows --project-name=oryvex_discord_fake_game_launcher .
+
+          # Apply Oryvex window title and size to windows/runner/main.cpp
+          $mainCpp = "windows/runner/main.cpp"
+          if (Test-Path $mainCpp) {
+            $content = Get-Content $mainCpp -Raw
+            $content = $content -replace 'L"oryvex_discord_fake_game_launcher"', 'L"Oryvex Discord Fake Game Launcher"'
+            $content = $content -replace 'Win32Window::Size size\(1280, 720\)', 'Win32Window::Size size(1180, 740)'
+            Set-Content -Path $mainCpp -Value $content -NoNewline
+          }
+
+      - name: Install Flutter dependencies & verify code
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+
+      - name: Build Flutter Windows Release
+        shell: pwsh
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          $bn = "${{ github.run_number }}"
+          flutter build windows --release `
+            --build-name="$v" `
+            --build-number="$bn" `
+            --dart-define="APP_VERSION=$v"
+
+      - name: Build native Oryvex DummyGame executable (zero .NET dependency)
+        shell: pwsh
+        run: |
+          cmake -S windows/dummy_game -B build/dummy_game -A x64
+          cmake --build build/dummy_game --config Release
+          $destDir = "build/windows/x64/runner/Release/data/dummy"
+          New-Item -ItemType Directory -Force -Path $destDir | Out-Null
+          Copy-Item "build/dummy_game/Release/oryvex_dummy_game.exe" "$destDir/oryvex_dummy_game.exe" -Force
+          if (-not (Test-Path "$destDir/oryvex_dummy_game.exe")) {
+            Write-Error "Failed to stage oryvex_dummy_game.exe"
+            exit 1
+          }
+
+      - name: Package Portable ZIP & Windows Setup Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          $ver = "${{ steps.version.outputs.version }}"
+          $distDir = "dist"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+
+          # 1) Portable ZIP
+          $portableZip = "$distDir/Oryvex-Discord-Fake-Game-Launcher-$tag-Windows-x64-Portable.zip"
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath $portableZip -Force
+
+          # 2) Windows Setup Installer via Inno Setup (pre-installed on windows-latest)
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          }
+          if ($iscc) {
+            & $iscc "/DMyAppVersion=$ver" "/DMyAppTag=$tag" "installer/oryvex_setup.iss"
+          } else {
+            Write-Warning "Inno Setup (ISCC) not found on runner; skipping installer EXE."
+          }
+
+          # 3) SHA-256 Checksums
+          $hashes = @()
+          Get-ChildItem -Path $distDir -File | ForEach-Object {
+            $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
+            $hashes += "$h  $($_.Name)"
+          }
+          $hashes | Set-Content -Path "$distDir/SHA256SUMS.txt" -Encoding UTF8
+
+          Get-ChildItem -Path $distDir -File | Format-Table Name, Length
+
+      - name: Upload workflow build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Oryvex-Discord-Fake-Game-Launcher-${{ steps.version.outputs.tag }}
+          path: dist/*
+
+      - name: Publish GitHub Release automatically
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Oryvex Discord Fake Game Launcher ${{ steps.version.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## Oryvex Discord Fake Game Launcher ${{ steps.version.outputs.tag }}
+
+            Built automatically with **Flutter (Windows x64)** and the native zero-.NET **Oryvex DummyGame Engine**.
+
+            ### Downloads
+            - **Windows Installer (`Setup.exe`)** — Recommended for standard installation with Start Menu & Desktop shortcuts.
+            - **Portable Archive (`Portable.zip`)** — Extract anywhere and run `oryvex_discord_fake_game_launcher.exe`.
+            - **Checksums (`SHA256SUMS.txt`)** — Verify download integrity.
+          files: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt

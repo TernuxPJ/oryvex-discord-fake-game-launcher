@@ -1,0 +1,28 @@
+name: Bug Report
+description: Report a bug in Oryvex Discord Fake Game Launcher
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Oryvex Version
+      placeholder: "v1.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Oryvex Discord Fake Game Launcher
+        2. Select game...
+        3. Click Launch Game
+    validations:
+      required: true
