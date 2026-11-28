@@ -9,6 +9,7 @@ add_executable(oryvex_dummy_game WIN32
 target_link_libraries(oryvex_dummy_game PRIVATE
   user32
   gdi32
+  gdiplus
   shell32
   dwmapi
 )

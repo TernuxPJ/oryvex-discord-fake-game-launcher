@@ -1,51 +1,65 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Oryvex Discord Fake Game Launcher" width="100%" />
+  <img src="docs/banner.png" alt="Oryvex Launcher — Discord Fake Game Launcher for Windows" width="100%" />
 </p>
 
-# Oryvex Discord Fake Game Launcher
+<h1 align="center">Oryvex Discord Fake Game Launcher</h1>
 
-A native Windows desktop application built **100% with Flutter** and a lightweight zero-.NET Win32 C++ dummy process engine, styled in the signature **Oryvex Blue & Black Obsidian** design system.
+<p align="center">
+  Show any game as your live <strong>"Playing ..."</strong> status on Discord — without installing, downloading, or running the actual game.
+</p>
 
-It syncs Discord's detectable games database, generates lightweight dummy executables matching Discord's expected process names/paths, and launches them cleanly so you can test or complete Discord game presence sessions without installing multi-gigabyte titles.
+<p align="center">
+  <a href="https://github.com/TernuxPJ/oryvex-discord-fake-game-launcher/releases/latest">
+    <img src="https://img.shields.io/github/v/release/TernuxPJ/oryvex-discord-fake-game-launcher?style=for-the-badge&color=0A6CFF&label=Download%20Latest" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-111827?style=for-the-badge" alt="Windows 10/11 x64" />
+  <img src="https://img.shields.io/github/license/TernuxPJ/oryvex-discord-fake-game-launcher?style=for-the-badge&color=10B981" alt="MIT License" />
+</p>
 
-> **Disclaimer:** Intended for educational and personal use. Please respect Discord's Terms of Service and game publishers' rights. Discord is a registered trademark of Discord Inc. Oryvex is not affiliated with or endorsed by Discord Inc.
+---
+
+## About
+
+**Oryvex Launcher** lets you display any supported PC game on your Discord profile in one click. Instead of keeping a 100 GB game open in the background just to show a status or complete Discord Quests, Oryvex launches a tiny, near-zero-CPU placeholder process that Discord recognizes immediately.
+
+## Download & Install
+
+Grab the latest Windows release from the **[Releases Page](https://github.com/TernuxPJ/oryvex-discord-fake-game-launcher/releases/latest)**:
+
+- **Windows Installer (`.exe`)** — Recommended guided setup with Start Menu and Desktop shortcuts.
+- **Windows Portable (`.zip`)** — Extract anywhere and run `oryvex_discord_fake_game_launcher.exe` with no installation required.
+
+> **Requirements:** Windows 10 or Windows 11 (64-bit). No .NET runtime or extra dependencies needed.
 
 ## Key Features
 
-- **Oryvex Blue & Black Obsidian UI** — Deep midnight surfaces (`#04060A` / `#070A10`), electric blue & cyan accents (`#007BFF` / `#00D4FF`), smooth animated state transitions, live session timer, and zero emojis.
-- **100% Offline Bundled Fonts** — `Inter` (Regular, Medium, SemiBold, Bold, ExtraBold), `DejaVuSansMono` (Regular, Bold), and `NotoSansArabic` (Regular, Bold) stored completely inside `assets/fonts/`.
-- **Complete Oryvex Logo Suite** — Includes vector SVG, multi-size PNGs (`64px`, `256px`, `1024px`), multi-resolution Windows `.ico`, and repository banner.
-- **Zero .NET Dependency** — Replaces the legacy .NET 8 `DummyGame.exe` with a tiny native Win32 C++ executable (`windows/dummy_game/`) compiled automatically alongside the Flutter Windows release.
-- **Full Discord Detectable DB Sync** — Live sync from `https://discord.com/api/applications/detectable` with local `gamelist.json` cache, `.bak` backup, instant search across 10,000+ titles, New Detection warning prompt, and Custom `.exe` support.
-- **Library & Process Management** — Pin favorites, run multiple fake games simultaneously, inspect live PID & elapsed timer, create Windows Desktop `.lnk` shortcuts, open game folders, and monitor live console telemetry.
-- **Full-Auto GitHub Actions CI/CD** — Every push to `main` automatically bumps the SemVer tag (`v1.0.0`, `v1.0.1`, ...), pushes the tag, compiles Flutter Windows + native `oryvex_dummy_game.exe`, builds both an Inno Setup `.exe` installer and a Portable `.zip` with `SHA256SUMS.txt`, and publishes a GitHub Release.
+- **1,000+ Verified Discord Games** — Automatically syncs Discord's official detectable games catalog, with a built-in offline fallback list so it always works.
+- **Custom Game Support** — Add any custom game name and executable path if a title isn't in the catalog yet.
+- **Near-Zero CPU & RAM Usage** — Lightweight placeholder process keeps your PC cool and quiet while Discord shows you playing.
+- **Multi-Game Sessions & Live Timer** — Run one or multiple titles at the same time, track live session duration and process ID, and stop individual games or all active sessions in one click.
+- **One-Click Desktop Shortcuts** — Create direct `.lnk` desktop shortcuts to launch any game's Discord presence instantly.
+- **Favorites & Instant Search** — Pin your go-to titles to the top of your library and filter hundreds of games in milliseconds.
+- **Built-In Update Checker** — Notifies you automatically whenever a new release is available.
+- **100% Private & Free** — No accounts, no ads, no tracking, and no telemetry.
 
-## Full-Auto Tag & Release Workflow
+## How to Use
 
-Just push to `main` (or run **Actions → Oryvex Auto Tag, Build & Release → Run workflow**):
+1. **Open Oryvex Launcher** on Windows and make sure **Discord** is running with *Activity Privacy → Share your detected activity with others* enabled.
+2. **Add a Game** by clicking **Add Game**, searching the Discord catalog (or entering a custom title), and adding it to your library.
+3. **Click Launch** (or tap the center Play orb) — Discord will immediately display **"Playing \<Game Name\>"** on your profile.
+4. **Click Stop Playing** (or close the small presence window) whenever you want to end the session.
 
-- Default commit message → auto-bumps **patch** (`v1.0.0` → `v1.0.1`)
-- Include `[minor]` in commit message → auto-bumps **minor** (`v1.0.1` → `v1.1.0`)
-- Include `[major]` in commit message → auto-bumps **major** (`v1.1.0` → `v2.0.0`)
+## Frequently Asked Questions
 
-Make sure **Settings → Actions → General → Workflow permissions** is set to **Read and write permissions** on your GitHub repository so GitHub Actions can push tags and publish releases automatically.
+**Do I need the actual game installed?**  
+No. Oryvex creates a tiny standalone placeholder executable in your local app folder that Discord detects automatically.
 
-## Quick Push to GitHub (Windows `cmd`)
+**Does it affect gaming performance or battery life?**  
+No. Each running presence window is idle and uses virtually 0% CPU and only a few megabytes of RAM.
 
-```cmd
-git init && git config user.name "oryvexofficial" && git config user.email "oryvex_official@proton.me" && git add . && git commit -m "feat: initial Oryvex Discord Fake Game Launcher in Flutter" && git branch -M main && git remote add origin https://github.com/oryvexofficial/oryvex-discord-fake-game-launcher.git && git push -u origin main
-```
-
-## Local Windows Build
-
-Requirements: Flutter SDK (3.22+ with Windows desktop enabled) and Visual Studio 2022 (Desktop development with C++).
-
-```cmd
-scripts\build_windows.bat
-```
-
-Output bundle: `build\windows\x64\runner\Release\oryvex_discord_fake_game_launcher.exe`
+**Can I run it completely offline?**  
+Yes. Once your games are added to your library, launching them works completely offline.
 
 ## License
 
-MIT License — Copyright (c) 2026 Oryvex (`oryvex_official@proton.me`)
+MIT License — Copyright (c) 2026 **Muvixo** (`TernuxPJ`). See [LICENSE](LICENSE) for details.
