@@ -173,14 +173,7 @@ class _RunningPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(
-              color: OryvexColors.success,
-              shape: BoxShape.circle,
-            ),
-          ),
+          const OryvexPulseDot(color: OryvexColors.success, size: 7),
           const SizedBox(width: 7),
           Text(
             '$count Active',
