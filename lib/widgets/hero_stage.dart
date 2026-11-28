@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/game_entry.dart';
 import '../theme/oryvex_theme.dart';
+import 'oryvex_earth_globe.dart';
 import 'oryvex_logo_mark.dart';
 
 class HeroStage extends StatelessWidget {
@@ -35,403 +36,540 @@ class HeroStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) {
-        final slide = Tween<Offset>(
-          begin: const Offset(0, 0.03),
-          end: Offset.zero,
-        ).animate(animation);
-        final scale = Tween<double>(begin: 0.985, end: 1.0).animate(animation);
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: slide,
-            child: ScaleTransition(scale: scale, child: child),
-          ),
-        );
-      },
-      child: selectedGame == null
-          ? _buildEmptyState()
-          : _buildGameStage(selectedGame!),
+    return OryvexDotGridBackground(
+      dotColor: session != null ? OryvexColors.success : OryvexColors.blueBright,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 320),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 0.025),
+            end: Offset.zero,
+          ).animate(animation);
+          final scale = Tween<double>(begin: 0.985, end: 1.0).animate(animation);
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: slide,
+              child: ScaleTransition(scale: scale, child: child),
+            ),
+          );
+        },
+        child: selectedGame == null
+            ? _buildEmptyState()
+            : _buildGameStage(selectedGame!),
+      ),
     );
   }
 
   Widget _buildEmptyState() {
-    return Container(
+    return LayoutBuilder(
       key: const ValueKey('empty_hero'),
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(0, -0.35),
-          radius: 0.9,
-          colors: [
-            OryvexColors.blueDeep.withValues(alpha: 0.38),
-            OryvexColors.bgVoid,
-          ],
-        ),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const OryvexLogoMark(size: 80),
-              const SizedBox(height: 22),
-              const Text(
-                'Oryvex Fake Game Engine',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: OryvexTheme.fontDisplay,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: OryvexColors.textPrimary,
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 780;
+        final copyCol = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment:
+              wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: OryvexColors.bluePrimary.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: OryvexColors.blueBright.withValues(alpha: 0.45),
                 ),
               ),
-              const SizedBox(height: 10),
-              const Text(
-                'Select a game from your library or add any verified title from Discord\'s detectable games database to launch a lightweight zero-overhead presence process.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.55,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const OryvexPulseDot(color: OryvexColors.success, size: 7),
+                  const SizedBox(width: 6),
+                  Text(
+                    'ORYVEX PRESENCE ENGINE',
+                    style: OryvexTheme.mono(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: OryvexColors.cyanAccent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Broadcast any game,\nzero overhead.',
+              textAlign: wide ? TextAlign.left : TextAlign.center,
+              style: OryvexTheme.display(
+                fontSize: wide ? 36 : 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.0,
+                height: 1.08,
+              ),
+            ),
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Text(
+                'Select a game from your library or add any verified title from Discord\'s detectable games database to launch an ultra-light native Win32 presence process.',
+                textAlign: wide ? TextAlign.left : TextAlign.center,
+                style: OryvexTheme.sans(
+                  fontSize: 14,
+                  height: 1.6,
                   color: OryvexColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: onOpenAddModal,
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 19),
-                label: const Text(
-                  'Browse Discord Games Database',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: wide ? WrapAlignment.start : WrapAlignment.center,
+              children: [
+                _PrimaryPillButton(
+                  icon: Icons.add_circle_outline_rounded,
+                  label: 'Browse Discord Games Database',
+                  color: OryvexColors.bluePrimary,
+                  onPressed: onOpenAddModal,
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: OryvexColors.bluePrimary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 15,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
+          ],
+        );
+
+        final globeCard = ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: const OryvexGlobeFrame(
+            isActive: false,
+            statusLabel: 'Standby · Ready',
+            globeSize: 220,
           ),
-        ),
-      ),
+        );
+
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(flex: 6, child: copyCol),
+                        const SizedBox(width: 32),
+                        Expanded(flex: 5, child: globeCard),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const OryvexLogoMark(size: 56),
+                        const SizedBox(height: 16),
+                        copyCol,
+                        const SizedBox(height: 28),
+                        globeCard,
+                      ],
+                    ),
+            ),
+          ),
+        );
+      },
     );
   }
 
   Widget _buildGameStage(LibraryGame game) {
     final isRunning = session != null;
 
-    return Container(
+    return SingleChildScrollView(
       key: ValueKey('hero_${game.gameKey}'),
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(-0.7, -0.8),
-          radius: 1.2,
-          colors: [
-            (isRunning ? OryvexColors.success : OryvexColors.bluePrimary)
-                .withValues(alpha: 0.14),
-            OryvexColors.bgVoid,
-          ],
-        ),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(28, 26, 28, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Status badge row
-            Row(
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isRunning
-                        ? OryvexColors.successSoft
-                        : OryvexColors.bgElevated,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isRunning
-                          ? OryvexColors.success.withValues(alpha: 0.5)
-                          : OryvexColors.borderMuted,
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 780;
+
+          final leftHeader = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Status badge row
+              Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isRunning
-                              ? OryvexColors.success
-                              : OryvexColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        isRunning ? 'PLAYING NOW' : 'READY TO LAUNCH',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.9,
-                          color: isRunning
-                              ? OryvexColors.success
-                              : OryvexColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (game.usesNewDetection) ...[
-                  const SizedBox(width: 10),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: OryvexColors.warningSoft,
-                      borderRadius: BorderRadius.circular(20),
+                      color: isRunning
+                          ? OryvexColors.successSoft
+                          : OryvexColors.bgElevated,
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: OryvexColors.warning.withValues(alpha: 0.45),
+                        color: isRunning
+                            ? OryvexColors.success.withValues(alpha: 0.5)
+                            : OryvexColors.borderStrong,
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 13,
-                          color: OryvexColors.warning,
+                        OryvexPulseDot(
+                          color: isRunning
+                              ? OryvexColors.success
+                              : OryvexColors.blueBright,
+                          size: 7,
+                          active: isRunning,
                         ),
-                        SizedBox(width: 5),
+                        const SizedBox(width: 6),
                         Text(
-                          'NEW DETECTION FALLBACK',
-                          style: TextStyle(
-                            fontSize: 10.5,
+                          isRunning ? 'PLAYING NOW' : 'READY TO LAUNCH',
+                          style: OryvexTheme.mono(
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.7,
-                            color: OryvexColors.warning,
+                            color: isRunning
+                                ? OryvexColors.success
+                                : OryvexColors.textSecondary,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-                const Spacer(),
-                IconButton(
-                  tooltip: game.isFavorite
-                      ? 'Remove from Favorites'
-                      : 'Pin as Favorite',
-                  onPressed: onToggleFavorite,
-                  icon: Icon(
-                    game.isFavorite
+                  if (game.usesNewDetection) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: OryvexColors.warningSoft,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: OryvexColors.warning.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.info_outline_rounded,
+                            size: 13,
+                            color: OryvexColors.warning,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'FALLBACK',
+                            style: OryvexTheme.mono(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: OryvexColors.warning,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  _IconPillButton(
+                    tooltip: game.isFavorite
+                        ? 'Remove from Favorites'
+                        : 'Pin as Favorite',
+                    icon: game.isFavorite
                         ? Icons.star_rounded
                         : Icons.star_border_rounded,
                     color: game.isFavorite
                         ? OryvexColors.cyanAccent
                         : OryvexColors.textSecondary,
+                    onPressed: onToggleFavorite,
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Delete from Library',
-                  onPressed: onDeleteGame,
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
+                  const SizedBox(width: 8),
+                  _IconPillButton(
+                    tooltip: 'Delete from Library',
+                    icon: Icons.delete_outline_rounded,
                     color: OryvexColors.textSecondary,
+                    onPressed: onDeleteGame,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Game Title & Executable
+              Text(
+                game.name,
+                style: OryvexTheme.display(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.9,
+                  height: 1.08,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: OryvexColors.bgSurface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: OryvexColors.borderMuted),
+                ),
+                child: SelectableText(
+                  game.exe,
+                  style: OryvexTheme.mono(
+                    fontSize: 12,
+                    color: OryvexColors.skyLight,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Game Title & Executable
-            Text(
-              game.name,
-              style: const TextStyle(
-                fontFamily: OryvexTheme.fontDisplay,
-                fontSize: 32,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-                color: OryvexColors.textPrimary,
               ),
-            ),
-            const SizedBox(height: 6),
-            SelectableText(
-              game.exe,
-              style: OryvexTheme.mono(
-                fontSize: 12.5,
-                color: OryvexColors.skyLight,
-              ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            // Primary Action Row
-            Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (isRunning
-                                ? OryvexColors.danger
-                                : OryvexColors.bluePrimary)
-                            .withValues(alpha: 0.35),
-                        blurRadius: 20,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton.icon(
+              // Primary Action Row
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _PrimaryPillButton(
+                    icon: isRunning
+                        ? Icons.stop_rounded
+                        : Icons.play_arrow_rounded,
+                    label: isRunning ? 'Stop Playing' : 'Launch Game',
+                    color: isRunning
+                        ? OryvexColors.danger
+                        : OryvexColors.bluePrimary,
                     onPressed: onLaunchOrStop,
-                    icon: Icon(
-                      isRunning
-                          ? Icons.stop_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 22,
-                    ),
-                    label: Text(
-                      isRunning ? 'Stop Playing' : 'Launch Game',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isRunning
-                          ? OryvexColors.danger
-                          : OryvexColors.bluePrimary,
-                      foregroundColor: Colors.white,
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onCreateShortcut,
+                    icon: const Icon(Icons.shortcut_rounded, size: 17),
+                    label: const Text('Desktop Shortcut'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: OryvexColors.textPrimary,
+                      side: const BorderSide(color: OryvexColors.borderStrong),
+                      backgroundColor: OryvexColors.bgSurface,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 26,
-                        vertical: 16,
+                        horizontal: 18,
+                        vertical: 15,
                       ),
-                      elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onCreateShortcut,
-                  icon: const Icon(Icons.shortcut_rounded, size: 17),
-                  label: const Text('Desktop Shortcut'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: OryvexColors.textPrimary,
-                    side: const BorderSide(color: OryvexColors.borderStrong),
-                    backgroundColor: OryvexColors.bgSurface,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 15,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(11),
+                  OutlinedButton.icon(
+                    onPressed: onOpenFolder,
+                    icon: const Icon(Icons.folder_open_rounded, size: 17),
+                    label: const Text('Open Folder'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: OryvexColors.textSecondary,
+                      side: const BorderSide(color: OryvexColors.borderMuted),
+                      backgroundColor: OryvexColors.bgSurface,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 15,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onOpenFolder,
-                  icon: const Icon(Icons.folder_open_rounded, size: 17),
-                  label: const Text('Open Folder'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: OryvexColors.textSecondary,
-                    side: const BorderSide(color: OryvexColors.borderMuted),
-                    backgroundColor: OryvexColors.bgSurface,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 15,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(11),
-                    ),
+                ],
+              ),
+            ],
+          );
+
+          final globeWidget = OryvexGlobeFrame(
+            isActive: isRunning,
+            statusLabel: isRunning
+                ? 'Active · ${_formatDuration(session!.elapsed)}'
+                : 'Standby · Idle',
+            globeSize: wide ? 186 : 196,
+          );
+
+          final cols = constraints.maxWidth >= 620 ? 3 : 2;
+          const spacing = 12.0;
+          final cardWidth =
+              (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 7, child: leftHeader),
+                    const SizedBox(width: 24),
+                    SizedBox(width: 288, child: globeWidget),
+                  ],
+                )
+              else ...[
+                leftHeader,
+                const SizedBox(height: 24),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: globeWidget,
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 26),
+              const SizedBox(height: 26),
+              Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  _TelemetryCard(
+                    width: cardWidth,
+                    label: 'DISCORD APP ID',
+                    value: game.appId.isEmpty ? 'Custom' : game.appId,
+                    mono: true,
+                  ),
+                  _TelemetryCard(
+                    width: cardWidth,
+                    label: 'TARGET EXECUTABLE',
+                    value: game.exe,
+                    mono: true,
+                  ),
+                  _TelemetryCard(
+                    width: cardWidth,
+                    label: 'SESSION TIMER',
+                    value: isRunning
+                        ? _formatDuration(session!.elapsed)
+                        : '00:00:00',
+                    mono: true,
+                    highlight: isRunning,
+                  ),
+                  _TelemetryCard(
+                    width: cardWidth,
+                    label: 'PROCESS PID',
+                    value: isRunning ? '${session!.pid}' : 'Idle',
+                    mono: true,
+                    highlight: isRunning,
+                  ),
+                  _TelemetryCard(
+                    width: cardWidth,
+                    label: 'DETECTION MODE',
+                    value: game.usesNewDetection
+                        ? 'Fallback Title Exe'
+                        : 'Verified Win32 Path',
+                  ),
+                  _TelemetryCard(
+                    width: cardWidth,
+                    label: 'FAVORITE',
+                    value: game.isFavorite ? 'Pinned' : 'Standard',
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
 
-            // Telemetry Grid
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cols = constraints.maxWidth >= 620 ? 3 : 2;
-                const spacing = 12.0;
-                final cardWidth =
-                    (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+class _PrimaryPillButton extends StatefulWidget {
+  const _PrimaryPillButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onPressed,
+  });
 
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: spacing,
-                  children: [
-                    _TelemetryCard(
-                      width: cardWidth,
-                      label: 'DISCORD APP ID',
-                      value: game.appId.isEmpty ? 'Custom' : game.appId,
-                      mono: true,
-                    ),
-                    _TelemetryCard(
-                      width: cardWidth,
-                      label: 'TARGET EXECUTABLE',
-                      value: game.exe,
-                      mono: true,
-                    ),
-                    _TelemetryCard(
-                      width: cardWidth,
-                      label: 'SESSION TIMER',
-                      value: isRunning
-                          ? _formatDuration(session!.elapsed)
-                          : '00:00:00',
-                      mono: true,
-                      highlight: isRunning,
-                    ),
-                    _TelemetryCard(
-                      width: cardWidth,
-                      label: 'PROCESS PID',
-                      value: isRunning ? '${session!.pid}' : 'Idle',
-                      mono: true,
-                      highlight: isRunning,
-                    ),
-                    _TelemetryCard(
-                      width: cardWidth,
-                      label: 'DETECTION MODE',
-                      value: game.usesNewDetection
-                          ? 'Fallback Title Exe'
-                          : 'Verified Win32 Path',
-                    ),
-                    _TelemetryCard(
-                      width: cardWidth,
-                      label: 'FAVORITE',
-                      value: game.isFavorite ? 'Pinned' : 'Standard',
-                    ),
-                  ],
-                );
-              },
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  State<_PrimaryPillButton> createState() => _PrimaryPillButtonState();
+}
+
+class _PrimaryPillButtonState extends State<_PrimaryPillButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hovered ? -1.5 : 0, 0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: widget.color.withValues(alpha: _hovered ? 0.42 : 0.28),
+              blurRadius: _hovered ? 26 : 18,
+              offset: const Offset(0, 8),
             ),
           ],
+        ),
+        child: ElevatedButton.icon(
+          onPressed: widget.onPressed,
+          icon: Icon(widget.icon, size: 21),
+          label: Text(
+            widget.label,
+            style: OryvexTheme.sans(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: widget.color,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _TelemetryCard extends StatelessWidget {
+class _IconPillButton extends StatelessWidget {
+  const _IconPillButton({
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: OryvexColors.bgSurface,
+            shape: BoxShape.circle,
+            border: Border.all(color: OryvexColors.borderMuted),
+          ),
+          child: Icon(icon, size: 18, color: color),
+        ),
+      ),
+    );
+  }
+}
+
+class _TelemetryCard extends StatefulWidget {
   const _TelemetryCard({
     required this.width,
     required this.label,
@@ -447,53 +585,93 @@ class _TelemetryCard extends StatelessWidget {
   final bool highlight;
 
   @override
+  State<_TelemetryCard> createState() => _TelemetryCardState();
+}
+
+class _TelemetryCardState extends State<_TelemetryCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: OryvexColors.bgCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: highlight
-              ? OryvexColors.success.withValues(alpha: 0.45)
-              : OryvexColors.borderMuted,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
-              color: OryvexColors.textMuted,
+    final accent =
+        widget.highlight ? OryvexColors.success : OryvexColors.bluePrimary;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        width: widget.width,
+        transform: Matrix4.translationValues(0, _hovered ? -2.5 : 0, 0),
+        decoration: BoxDecoration(
+          color: _hovered ? OryvexColors.bgElevated : OryvexColors.bgCard,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: widget.highlight
+                ? OryvexColors.success.withValues(alpha: 0.5)
+                : (_hovered
+                    ? OryvexColors.blueBright.withValues(alpha: 0.45)
+                    : OryvexColors.borderMuted),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: _hovered ? 0.44 : 0.25),
+              blurRadius: _hovered ? 22 : 12,
+              offset: const Offset(0, 6),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: mono
-                ? OryvexTheme.mono(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: highlight
-                        ? OryvexColors.success
-                        : OryvexColors.textPrimary,
-                  )
-                : TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: highlight
-                        ? OryvexColors.success
-                        : OryvexColors.textPrimary,
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              height: 2,
+              width: double.infinity,
+              color: (_hovered || widget.highlight)
+                  ? accent
+                  : Colors.transparent,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.label,
+                    style: OryvexTheme.mono(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: OryvexColors.textMuted,
+                    ),
                   ),
-          ),
-        ],
+                  const SizedBox(height: 7),
+                  Text(
+                    widget.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: widget.mono
+                        ? OryvexTheme.mono(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: widget.highlight
+                                ? OryvexColors.success
+                                : OryvexColors.textPrimary,
+                          )
+                        : OryvexTheme.sans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: widget.highlight
+                                ? OryvexColors.success
+                                : OryvexColors.textPrimary,
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

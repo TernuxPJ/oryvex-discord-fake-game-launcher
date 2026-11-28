@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
 import '../theme/oryvex_theme.dart';
+import 'oryvex_earth_globe.dart';
 import 'oryvex_logo_mark.dart';
 
 class TopBar extends StatelessWidget {
@@ -69,7 +70,7 @@ class TopBar extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: OryvexColors.blueDeep.withValues(alpha: 0.78),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: OryvexColors.borderStrong),
                         ),
                         child: Text(
@@ -253,15 +254,15 @@ class _TopActionChipState extends State<_TopActionChip> {
           curve: Curves.easeOutCubic,
           child: Material(
             color: _hovered ? OryvexColors.bgHover : OryvexColors.bgSurface,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: widget.onTap,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(999),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: _hovered
                         ? OryvexColors.borderStrong

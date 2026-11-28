@@ -1,7 +1,7 @@
 name: oryvex_discord_fake_game_launcher
-description: Oryvex Discord Fake Game Launcher — Blue & Black Obsidian Flutter Desktop App with offline bundled fonts and zero .NET dependency.
+description: Oryvex Discord Fake Game Launcher — Obsidian Cobalt Flutter Desktop App with 3D Earth Telemetry, offline TrueType fonts, and zero .NET dependency.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -31,29 +31,31 @@ flutter:
   fonts:
     - family: InterDisplay
       fonts:
-        - asset: assets/fonts/InterDisplay-SemiBold.otf
+        - asset: assets/fonts/InterDisplay-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/InterDisplay-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/InterDisplay-Bold.otf
+        - asset: assets/fonts/InterDisplay-Bold.ttf
           weight: 700
-        - asset: assets/fonts/InterDisplay-ExtraBold.otf
+        - asset: assets/fonts/InterDisplay-ExtraBold.ttf
           weight: 800
     - family: Inter
       fonts:
-        - asset: assets/fonts/Inter-Regular.otf
+        - asset: assets/fonts/Inter-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter-Medium.otf
+        - asset: assets/fonts/Inter-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Inter-SemiBold.otf
+        - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.otf
+        - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Inter-ExtraBold.otf
-          weight: 800
-    - family: LiberationMono
+    - family: JetBrainsMono
       fonts:
-        - asset: assets/fonts/LiberationMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
           weight: 400
-        - asset: assets/fonts/LiberationMono-Bold.ttf
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
           weight: 700
     - family: NotoSansArabic
       fonts:
