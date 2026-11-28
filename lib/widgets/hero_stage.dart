@@ -141,10 +141,11 @@ class HeroStage extends StatelessWidget {
 
         final globeCard = ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
-          child: const OryvexGlobeFrame(
+          child: OryvexGlobeFrame(
             isActive: false,
             statusLabel: 'Standby · Ready',
-            globeSize: 220,
+            onTapOrb: onOpenAddModal,
+            globeSize: 236,
           ),
         );
 
@@ -384,7 +385,8 @@ class HeroStage extends StatelessWidget {
             statusLabel: isRunning
                 ? 'Active · ${_formatDuration(session!.elapsed)}'
                 : 'Standby · Idle',
-            globeSize: wide ? 186 : 196,
+            onTapOrb: onLaunchOrStop,
+            globeSize: wide ? 216 : 224,
           );
 
           final cols = constraints.maxWidth >= 620 ? 3 : 2;

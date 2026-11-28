@@ -1,1 +1,4 @@
 101 ICON "../runner/resources/app_icon.ico"
+201 RCDATA "../../assets/fonts/InterDisplay-Bold.ttf"
+202 RCDATA "../../assets/fonts/Inter-SemiBold.ttf"
+203 RCDATA "../../assets/fonts/Inter-Regular.ttf"

@@ -1,14 +1,953 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/oryvex_theme.dart';
+import 'oryvex_motion.dart';
+
+/// Hero Connect control designed as a realistic 3D orthographic rotating Earth
+/// globe with high-detail horizon-wrapped continents, atmospheric Fresnel rim,
+/// ocean specular lighting, subtle drifting cloud bands, tilted 3D orbital ring,
+/// and a crisp center status medallion.
+///
+///  * Stopped: rests at a balanced 3D angle (zero idle ticker wakeups).
+///  * Connecting / Reconnecting: spins briskly with an orbiting satellite node
+///    and a glowing progress arc filling around the orbital track.
+///  * Connected: rotates smoothly with illuminated emerald-cyan continents,
+///    atmospheric limb glow, and a single confirmation shock ring.
+
+enum LauncherOrbState { stopped, starting, connecting, reconnecting, connected, stopping }
+
+class OryvexLaunchOrb extends StatefulWidget {
+  const OryvexLaunchOrb({
+    super.key,
+    required this.state,
+    required this.progress,
+    required this.onTap,
+    this.size = 260,
+  });
+
+  final LauncherOrbState state;
+
+  /// 0..1: how far along the connection plan is.
+  final double progress;
+  final VoidCallback? onTap;
+  final double size;
+
+  @override
+  State<OryvexLaunchOrb> createState() => _OryvexLaunchOrbState();
+}
+
+class _OryvexLaunchOrbState extends State<OryvexLaunchOrb> with TickerProviderStateMixin {
+  late final AnimationController _spin =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  late final AnimationController _earth =
+      AnimationController(vsync: this, duration: const Duration(seconds: 22));
+  late final AnimationController _on =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
+  late final AnimationController _hunt =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  late final AnimationController _burst =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final AnimationController _prog =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+
+  bool _reduce = false;
+  double _progTarget = 0;
+
+  double _targetProgress() {
+    final s = widget.state;
+    if (s == LauncherOrbState.connected) return 1.0;
+    if (s == LauncherOrbState.stopped || s == LauncherOrbState.stopping) return 0.0;
+    return widget.progress.clamp(0.0, 1.0);
+  }
+
+  static bool _isHunting(LauncherOrbState s) =>
+      s == LauncherOrbState.starting || s == LauncherOrbState.connecting || s == LauncherOrbState.reconnecting;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.state;
+    _on.value = s == LauncherOrbState.connected ? 1 : 0;
+    _hunt.value = _isHunting(s) ? 1 : 0;
+    _progTarget = _targetProgress();
+    _prog.value = _progTarget;
+    _burst.value = 1;
+    // Start centered over Europe, Africa, and the Atlantic for an immediately recognizable Earth view.
+    _earth.value = 0.96;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduce = context.reduceMotion;
+    _syncLoops();
+  }
+
+  @override
+  void didUpdateWidget(covariant OryvexLaunchOrb old) {
+    super.didUpdateWidget(old);
+    final s = widget.state;
+    final wasHunting = _isHunting(old.state);
+    final isHunting = _isHunting(s);
+    if (isHunting && !wasHunting && !_reduce) {
+      _burst.forward(from: 0);
+    }
+    if (s != old.state) {
+      final nowOn = s == LauncherOrbState.connected;
+      final wasOn = old.state == LauncherOrbState.connected;
+      if (nowOn && !wasOn) {
+        _on.animateTo(1, duration: _reduce ? Duration.zero : null, curve: Ox.easeOut);
+        if (!_reduce) _burst.forward(from: 0);
+        HapticFeedback.mediumImpact();
+      } else if (!nowOn && wasOn) {
+        _on.animateTo(0, duration: _reduce ? Duration.zero : const Duration(milliseconds: 550), curve: Ox.easeInOut);
+      }
+      if (wasHunting != isHunting) {
+        _hunt.animateTo(
+          isHunting ? 1 : 0,
+          duration: _reduce ? Duration.zero : const Duration(milliseconds: 600),
+          curve: Ox.easeInOut,
+        );
+      }
+      _syncLoops();
+    }
+    final target = _targetProgress();
+    if ((target - _progTarget).abs() > 0.001) {
+      _progTarget = target;
+      _prog.animateTo(target, duration: _reduce ? Duration.zero : null, curve: Ox.easeOut);
+    }
+  }
+
+  void _syncLoops() {
+    final s = widget.state;
+    if (_reduce) {
+      _spin.stop();
+      _earth.stop();
+      return;
+    }
+    final hunting = _isHunting(s);
+    if (hunting) {
+      if (!_spin.isAnimating) _spin.repeat();
+      _earth.duration = const Duration(seconds: 7);
+      if (!_earth.isAnimating) _earth.repeat();
+    } else if (s == LauncherOrbState.connected) {
+      _spin.stop();
+      _earth.duration = const Duration(seconds: 22);
+      if (!_earth.isAnimating) _earth.repeat();
+    } else {
+      // Gentle solar-system orbital drift in standby for ultra-smooth live presence feel.
+      _spin.duration = const Duration(milliseconds: 6800);
+      if (!_spin.isAnimating) _spin.repeat();
+      _earth.duration = const Duration(seconds: 38);
+      if (!_earth.isAnimating) _earth.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    _earth.dispose();
+    _on.dispose();
+    _hunt.dispose();
+    _burst.dispose();
+    _prog.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    final size = widget.size;
+    final on = s == LauncherOrbState.connected;
+    final hunting = _isHunting(s);
+
+    final IconData icon = switch (s) {
+      LauncherOrbState.stopped => Icons.play_arrow_rounded,
+      LauncherOrbState.starting || LauncherOrbState.connecting => Icons.public_rounded,
+      LauncherOrbState.reconnecting => Icons.autorenew_rounded,
+      LauncherOrbState.connected => Icons.stop_rounded,
+      LauncherOrbState.stopping => Icons.hourglass_top_rounded,
+    };
+    final Color iconColor = on
+        ? Colors.white
+        : (s == LauncherOrbState.reconnecting ? Ox.warn : (hunting ? Ox.blueIce : Colors.white.withValues(alpha: 0.94)));
+    final label = switch (s) {
+      LauncherOrbState.stopped => 'Launch Game',
+      LauncherOrbState.connected => 'Stop Game',
+      LauncherOrbState.stopping => 'Disconnecting',
+      _ => 'Cancel connection',
+    };
+
+    return Pressable(
+      onTap: widget.onTap,
+      scale: 0.95,
+      semanticLabel: label,
+      borderRadius: BorderRadius.circular(size),
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            RepaintBoundary(
+              child: CustomPaint(
+                size: Size.square(size),
+                painter: _EarthOrbPainter(
+                  spin: _spin,
+                  earth: _earth,
+                  on: _on,
+                  hunt: _hunt,
+                  burst: _burst,
+                  progress: _prog,
+                  retrying: s == LauncherOrbState.reconnecting,
+                ),
+              ),
+            ),
+            // Crisp center status medallion floating cleanly over the 3D Earth core.
+            RepaintBoundary(
+              child: Container(
+                width: size * 0.225,
+                height: size * 0.225,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.3, -0.35),
+                    radius: 1.0,
+                    colors: on
+                        ? [
+                            const Color(0xFF134078).withValues(alpha: 0.80),
+                            const Color(0xFF071A34).withValues(alpha: 0.86),
+                          ]
+                        : [
+                            const Color(0xFF141E30).withValues(alpha: 0.80),
+                            const Color(0xFF080D17).withValues(alpha: 0.88),
+                          ],
+                  ),
+                  border: Border.all(
+                    color: on
+                        ? const Color(0xFF5EEAD4).withValues(alpha: 0.72)
+                        : (hunting
+                            ? Ox.blueSoft.withValues(alpha: 0.65)
+                            : Colors.white.withValues(alpha: 0.22)),
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (on ? Ox.blue : Colors.black).withValues(alpha: on ? 0.34 : 0.45),
+                      blurRadius: 16,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  switchInCurve: Ox.easeOut,
+                  switchOutCurve: Ox.easeIn,
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: ScaleTransition(scale: Tween<double>(begin: 0.72, end: 1).animate(a), child: child),
+                  ),
+                  child: Icon(
+                    icon,
+                    key: ValueKey<IconData>(icon),
+                    size: size * 0.112,
+                    color: iconColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EarthOrbPainter extends CustomPainter {
+  _EarthOrbPainter({
+    required this.spin,
+    required this.earth,
+    required this.on,
+    required this.hunt,
+    required this.burst,
+    required this.progress,
+    required this.retrying,
+  }) : super(repaint: Listenable.merge([spin, earth, on, hunt, burst, progress]));
+
+  final Animation<double> spin;
+  final Animation<double> earth;
+  final Animation<double> on;
+  final Animation<double> hunt;
+  final Animation<double> burst;
+  final Animation<double> progress;
+  final bool retrying;
+
+  // Axial tilt (~16 deg) for natural 3D planetary perspective.
+  static const double _tilt = 0.28;
+  static final double _cosTilt = math.cos(_tilt);
+  static final double _sinTilt = math.sin(_tilt);
+
+  // Detailed world continent outlines in (latDeg, lonDeg) for crisp 3D orthographic projection.
+  static const List<List<(double, double)>> _continents = [
+    // North & Central America
+    [
+      (70, -162), (71, -140), (68, -125), (69, -106), (63, -92), (55, -82),
+      (59, -78), (61, -65), (52, -55), (46, -60), (41, -70), (35, -75),
+      (25, -80), (29, -85), (29, -95), (21, -97), (21, -87), (15, -84),
+      (9, -79), (8, -83), (14, -92), (18, -104), (24, -109), (31, -115),
+      (38, -123), (48, -125), (56, -135), (60, -148), (58, -160), (65, -166),
+    ],
+    // Greenland
+    [
+      (60, -44), (66, -37), (73, -22), (81, -18), (83, -34), (79, -56),
+      (73, -57), (66, -54),
+    ],
+    // South America
+    [
+      (11, -74), (10, -62), (5, -52), (0, -49), (-6, -35), (-15, -39),
+      (-23, -43), (-33, -52), (-42, -64), (-52, -68), (-55, -67), (-52, -74),
+      (-41, -74), (-29, -71), (-18, -71), (-12, -77), (-5, -81), (3, -78),
+    ],
+    // Europe (Mainland + Iberia + Italy + Greece)
+    [
+      (36, -9), (43, -9), (44, -2), (48, -4), (51, 2), (54, 8), (55, 14),
+      (59, 24), (60, 30), (66, 38), (68, 44), (58, 46), (47, 40), (45, 34),
+      (42, 28), (38, 24), (40, 19), (45, 13), (40, 17), (38, 15), (44, 8),
+      (42, 3), (36, -5),
+    ],
+    // Scandinavia
+    [
+      (56, 13), (59, 10), (62, 5), (68, 14), (71, 26), (70, 31), (65, 25),
+      (60, 20), (56, 16),
+    ],
+    // Great Britain & Ireland
+    [
+      (50, -5), (52, 1), (55, -1), (58, -3), (57, -6), (53, -4),
+    ],
+    // Africa
+    [
+      (35, -6), (37, 10), (32, 15), (31, 32), (22, 37), (12, 44), (11, 51),
+      (2, 45), (-6, 39), (-15, 40), (-25, 33), (-34, 25), (-34, 18), (-24, 14),
+      (-12, 13), (-2, 9), (4, 9), (5, -4), (7, -12), (15, -17), (24, -15),
+      (31, -10),
+    ],
+    // Madagascar
+    [
+      (-12, 49), (-16, 50), (-25, 47), (-25, 44), (-17, 44),
+    ],
+    // Arabia & Middle East
+    [
+      (31, 35), (36, 36), (34, 45), (29, 49), (24, 56), (22, 59), (16, 53),
+      (13, 44), (21, 39), (28, 35),
+    ],
+    // Eurasia / Asia
+    [
+      (68, 44), (70, 68), (74, 88), (76, 108), (72, 132), (69, 162), (65, 178),
+      (60, 164), (54, 156), (52, 141), (43, 134), (39, 127), (35, 129),
+      (38, 121), (31, 122), (22, 114), (16, 108), (10, 106), (13, 101),
+      (7, 101), (16, 96), (22, 90), (16, 81), (8, 77), (20, 72), (25, 66),
+      (25, 57), (30, 49), (37, 44), (41, 41), (45, 48), (55, 52),
+    ],
+    // Japan
+    [
+      (31, 130), (35, 136), (39, 141), (43, 145), (44, 141), (37, 137), (33, 130),
+    ],
+    // Indonesia / Maritime SE Asia
+    [
+      (5, 95), (1, 104), (-6, 106), (-8, 115), (-5, 119), (2, 117), (4, 103),
+    ],
+    // Australia
+    [
+      (-12, 131), (-12, 136), (-15, 136), (-11, 142), (-19, 147), (-27, 153),
+      (-37, 150), (-38, 141), (-33, 134), (-35, 118), (-27, 114), (-21, 115),
+      (-16, 123),
+    ],
+    // New Zealand
+    [
+      (-35, 173), (-38, 178), (-42, 174), (-46, 168), (-42, 171),
+    ],
+    // Antarctica
+    [
+      (-70, -60), (-73, -15), (-70, 35), (-68, 80), (-67, 135), (-72, 175),
+      (-76, -145), (-74, -100),
+    ],
+  ];
+
+  static Color _a(Color c, double alpha) => c.withValues(alpha: (c.a * alpha).clamp(0.0, 1.0));
+
+  /// Orthographic 3D unit-sphere projection: returns (nx, ny, nz) in [-1, 1].
+  /// Screen coordinates are (c.dx + nx * r, c.dy - ny * r); nz > 0 faces the viewer.
+  (double, double, double) _projectUnit(double latDeg, double lonDeg, double rotRad) {
+    final lat = latDeg * math.pi / 180.0;
+    final lon = lonDeg * math.pi / 180.0 + rotRad;
+    final cosLat = math.cos(lat);
+    final x0 = cosLat * math.sin(lon);
+    final y0 = math.sin(lat);
+    final z0 = cosLat * math.cos(lon);
+    // Tilt around X axis
+    final y1 = y0 * _cosTilt - z0 * _sinTilt;
+    final z1 = y0 * _sinTilt + z0 * _cosTilt;
+    return (x0, y1, z1);
+  }
+
+  /// Projects a closed (lat, lon) polygon onto the visible front hemisphere (z >= 0),
+  /// interpolating horizon crossings cleanly onto the sphere limb so coastlines
+  /// never snap or cut straight chords across the globe.
+  Path? _buildContinentPath(List<(double, double)> poly, double rotRad, Offset c, double r) {
+    final n = poly.length;
+    if (n < 3) return null;
+
+    final proj = List<(double, double, double)>.generate(
+      n,
+      (i) => _projectUnit(poly[i].$1, poly[i].$2, rotRad),
+      growable: false,
+    );
+
+    var anyVisible = false;
+    for (final p in proj) {
+      if (p.$3 > 0.0) {
+        anyVisible = true;
+        break;
+      }
+    }
+    if (!anyVisible) return null;
+
+    // Build clipped vertex ring on the front hemisphere, snapping horizon crossings to the unit circle.
+    final clipped = <(double, double, bool)>[];
+    for (var i = 0; i < n; i++) {
+      final a = proj[i];
+      final b = proj[(i + 1) % n];
+      final aIn = a.$3 >= 0.0;
+      final bIn = b.$3 >= 0.0;
+
+      if (aIn) {
+        clipped.add((a.$1, a.$2, false));
+      }
+      if (aIn != bIn) {
+        final denom = (a.$3 - b.$3).abs() < 1e-6 ? 1e-6 : (a.$3 - b.$3);
+        final t = (a.$3 / denom).clamp(0.0, 1.0);
+        var hx = a.$1 + (b.$1 - a.$1) * t;
+        var hy = a.$2 + (b.$2 - a.$2) * t;
+        final len = math.sqrt(hx * hx + hy * hy);
+        if (len > 1e-5) {
+          hx /= len;
+          hy /= len;
+        }
+        clipped.add((hx, hy, true));
+      }
+    }
+
+    if (clipped.length < 3) return null;
+
+    final path = Path();
+    Offset toScreen(double nx, double ny) => Offset(c.dx + nx * r, c.dy - ny * r);
+
+    final first = toScreen(clipped.first.$1, clipped.first.$2);
+    path.moveTo(first.dx, first.dy);
+
+    for (var i = 0; i < clipped.length; i++) {
+      final cur = clipped[i];
+      final next = clipped[(i + 1) % clipped.length];
+      // When two consecutive points lie on the horizon rim, trace the circular limb arc between them.
+      if (cur.$3 && next.$3) {
+        final a1 = math.atan2(-cur.$2, cur.$1);
+        final a2 = math.atan2(-next.$2, next.$1);
+        var dAngle = a2 - a1;
+        while (dAngle > math.pi) {
+          dAngle -= math.pi * 2;
+        }
+        while (dAngle < -math.pi) {
+          dAngle += math.pi * 2;
+        }
+        final steps = math.max(2, (dAngle.abs() * 14).ceil());
+        for (var s = 1; s <= steps; s++) {
+          final ang = a1 + dAngle * (s / steps);
+          path.lineTo(c.dx + math.cos(ang) * r, c.dy + math.sin(ang) * r);
+        }
+      } else {
+        final pt = toScreen(next.$1, next.$2);
+        path.lineTo(pt.dx, pt.dy);
+      }
+    }
+    path.close();
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final c = size.center(Offset.zero);
+    final globeR = s * 0.31;
+    final ringR = s * 0.405;
+    final outer = s * 0.49;
+
+    final vOn = Ox.easeInOut.transform(on.value.clamp(0.0, 1.0));
+    final vHunt = hunt.value.clamp(0.0, 1.0);
+    final vProg = progress.value.clamp(0.0, 1.0);
+    final vBurst = burst.value;
+    final rotRad = earth.value * math.pi * 2;
+    final activeMix = math.max(vOn, vHunt * 0.72);
+    final accent = retrying ? Ox.warn : (vOn > 0.5 ? Ox.blue : Ox.blueSoft);
+    final statusAccent = retrying ? Ox.warn : (vOn > 0.5 ? const Color(0xFF2DD4BF) : Ox.blue);
+
+    // 0. Soft atmospheric halo behind Earth sphere.
+    final haloRect = Rect.fromCircle(center: c, radius: globeR * 1.38);
+    canvas.drawCircle(
+      c,
+      globeR * 1.38,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            _a(accent, 0.0),
+            _a(accent, 0.14 + 0.18 * activeMix),
+            _a(accent, 0.0),
+          ],
+          stops: const [0.58, 0.74, 1.0],
+        ).createShader(haloRect),
+    );
+
+    // 1. Confirmation shock ring when transitioning to connected.
+    if (vBurst > 0 && vBurst < 1) {
+      final e = Ox.easeOut.transform(vBurst);
+      canvas.drawCircle(
+        c,
+        globeR + (outer - globeR) * e,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2 * (1 - e) + 0.6
+          ..color = _a(statusAccent, (1 - e) * 0.65),
+      );
+    }
+
+    // 2. Outer track & Electric Lightning Ring while connecting.
+    final ringRect = Rect.fromCircle(center: c, radius: ringR);
+    canvas.drawCircle(
+      c,
+      ringR,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.012
+        ..color = Color.lerp(Ox.hairlineSoft, _a(accent, 0.24), math.max(vOn, vHunt))!,
+    );
+    if (vHunt > 0.02) {
+      // Live crackling high-voltage electric arc rotating around the orb while connecting.
+      final boltStart = -math.pi / 2 + spin.value * math.pi * 2;
+      final boltSweep = math.pi * (0.95 + 0.95 * vProg);
+      _drawElectricRing(
+        canvas,
+        c,
+        ringR,
+        boltStart,
+        boltSweep,
+        spin.value,
+        accent,
+        retrying ? const Color(0xFFFFE4B5) : Ox.blueIce,
+        vHunt,
+        s,
+      );
+    } else if (vProg > 0.01) {
+      canvas.drawArc(
+        ringRect,
+        -math.pi / 2,
+        math.pi * 2 * vProg,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.022
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.014)
+          ..color = _a(statusAccent, 0.42),
+      );
+      canvas.drawArc(
+        ringRect,
+        -math.pi / 2,
+        math.pi * 2 * vProg,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.016
+          ..strokeCap = StrokeCap.round
+          ..color = _a(statusAccent, 0.94),
+      );
+      if (vOn > 0.5) {
+        final glintStart = -math.pi / 2 + earth.value * math.pi * 2;
+        canvas.drawArc(
+          ringRect,
+          glintStart,
+          math.pi * 0.32,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = s * 0.014
+            ..strokeCap = StrokeCap.round
+            ..color = Colors.white.withValues(alpha: 0.72 * vOn),
+        );
+      }
+    }
+
+    // Clean unobstructed 3D Earth sphere (orbital ring removed).
+
+    // 4. 3D Earth Sphere (clipped to exact circle).
+    canvas.save();
+    final globeRect = Rect.fromCircle(center: c, radius: globeR);
+    canvas.clipPath(Path()..addOval(globeRect));
+
+    // 4a. Deep 3D Ocean spherical lighting.
+    final oceanHi = Color.lerp(
+      const Color(0xFF1E3E68),
+      retrying ? const Color(0xFF755218) : const Color(0xFF2186FF),
+      activeMix,
+    )!;
+    final oceanMid = Color.lerp(
+      const Color(0xFF0E2038),
+      retrying ? const Color(0xFF3E2A0B) : const Color(0xFF0A4AB0),
+      activeMix,
+    )!;
+    final oceanDeep = Color.lerp(
+      const Color(0xFF060C16),
+      retrying ? const Color(0xFF191005) : const Color(0xFF04142E),
+      activeMix,
+    )!;
+    canvas.drawCircle(
+      c,
+      globeR,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.38, -0.40),
+          radius: 1.12,
+          colors: [oceanHi, oceanMid, oceanDeep],
+          stops: const [0.0, 0.54, 1.0],
+        ).createShader(globeRect),
+    );
+
+    // 4b. Subtle 3D Latitude parallels & Longitude meridians (front hemisphere only).
+    final gridPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.75
+      ..color = Colors.white.withValues(alpha: 0.08 + 0.06 * vOn);
+
+    for (final lat in const [-60.0, -30.0, 0.0, 30.0, 60.0]) {
+      final path = Path();
+      var started = false;
+      for (var deg = -180; deg <= 180; deg += 5) {
+        final (nx, ny, nz) = _projectUnit(lat, deg.toDouble(), rotRad);
+        if (nz >= 0) {
+          final px = c.dx + nx * globeR;
+          final py = c.dy - ny * globeR;
+          if (!started) {
+            path.moveTo(px, py);
+            started = true;
+          } else {
+            path.lineTo(px, py);
+          }
+        } else {
+          started = false;
+        }
+      }
+      canvas.drawPath(path, gridPaint);
+    }
+
+    for (var m = 0; m < 12; m++) {
+      final lon = m * 30.0;
+      final path = Path();
+      var started = false;
+      for (var lat = -84; lat <= 84; lat += 6) {
+        final (nx, ny, nz) = _projectUnit(lat.toDouble(), lon, rotRad);
+        if (nz >= 0) {
+          final px = c.dx + nx * globeR;
+          final py = c.dy - ny * globeR;
+          if (!started) {
+            path.moveTo(px, py);
+            started = true;
+          } else {
+            path.lineTo(px, py);
+          }
+        } else {
+          started = false;
+        }
+      }
+      canvas.drawPath(path, gridPaint);
+    }
+
+    // 4c. High-resolution 3D Horizon-Wrapped Continents.
+    final landHi = Color.lerp(
+      const Color(0xFF3E5F82),
+      retrying ? const Color(0xFFE9AD52) : const Color(0xFF34D399),
+      vOn,
+    )!;
+    final landLo = Color.lerp(
+      const Color(0xFF233850),
+      retrying ? const Color(0xFFA86F20) : const Color(0xFF148A78),
+      vOn,
+    )!;
+    final landTop = Color.lerp(landHi, const Color(0xFF5CB0FF), vHunt * (1 - vOn))!;
+    final landBot = Color.lerp(landLo, const Color(0xFF2162B8), vHunt * (1 - vOn))!;
+
+    final landPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = RadialGradient(
+        center: const Alignment(-0.35, -0.35),
+        radius: 1.05,
+        colors: [landTop.withValues(alpha: 0.94), landBot.withValues(alpha: 0.88)],
+      ).createShader(globeRect);
+
+    final coastPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85
+      ..strokeJoin = StrokeJoin.round
+      ..color = Colors.white.withValues(alpha: 0.20 + 0.18 * vOn);
+
+    for (final poly in _continents) {
+      final path = _buildContinentPath(poly, rotRad, c, globeR);
+      if (path == null) continue;
+      canvas.drawPath(path, landPaint);
+      canvas.drawPath(path, coastPaint);
+    }
+
+    // 4d. Subtle atmospheric cloud wisps drifting slightly faster than Earth rotation.
+    if (activeMix > 0.1) {
+      final cloudPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = globeR * 0.055
+        ..color = Colors.white.withValues(alpha: 0.09 * activeMix);
+      final cloudRot = rotRad * 1.15;
+      for (final band in const [(26.0, -40.0, 22.0), (-18.0, 65.0, 128.0), (48.0, 110.0, 165.0)]) {
+        final path = Path();
+        var started = false;
+        for (var lon = band.$2; lon <= band.$3; lon += 4) {
+          final (nx, ny, nz) = _projectUnit(band.$1, lon, cloudRot);
+          if (nz > 0.08) {
+            final px = c.dx + nx * globeR;
+            final py = c.dy - ny * globeR;
+            if (!started) {
+              path.moveTo(px, py);
+              started = true;
+            } else {
+              path.lineTo(px, py);
+            }
+          } else {
+            started = false;
+          }
+        }
+        canvas.drawPath(path, cloudPaint);
+      }
+    }
+
+    // 4e. Spherical terminator shadow, sunlit specular reflection & Fresnel atmospheric inner rim.
+    canvas.drawCircle(
+      c,
+      globeR,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.44, -0.46),
+          radius: 0.98,
+          colors: [
+            Colors.white.withValues(alpha: 0.22 + 0.10 * vOn),
+            Colors.transparent,
+            Colors.black.withValues(alpha: 0.48),
+          ],
+          stops: const [0.0, 0.46, 1.0],
+        ).createShader(globeRect),
+    );
+    canvas.drawCircle(
+      c,
+      globeR,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.transparent,
+            _a(Ox.blueIce, 0.14 + 0.16 * activeMix),
+            _a(statusAccent, 0.36 + 0.24 * activeMix),
+          ],
+          stops: const [0.76, 0.91, 1.0],
+        ).createShader(globeRect),
+    );
+    // 4e. Subtle glowing city-light hubs rotating with the globe when connected.
+    if (vOn > 0.15) {
+      const hubs = <(double, double)>[
+        (50.1, 8.7),   // Frankfurt
+        (52.4, 4.9),   // Amsterdam
+        (51.5, -0.1),  // London
+        (40.7, -74.0), // New York
+        (37.7, -122.4),// San Francisco
+        (35.7, 139.7), // Tokyo
+        (1.35, 103.8), // Singapore
+        (48.8, 2.35),  // Paris
+        (59.3, 18.1),  // Stockholm
+        (47.4, 8.5),   // Zurich
+      ];
+      final hubGlow = Paint()
+        ..color = _a(statusAccent, 0.55 * vOn)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.012);
+      final hubCore = Paint()..color = Colors.white.withValues(alpha: 0.9 * vOn);
+      for (final (latDeg, lonDeg) in hubs) {
+        final lat = latDeg * math.pi / 180.0;
+        final lon = lonDeg * math.pi / 180.0 + rotRad;
+        final z = math.cos(lat) * math.cos(lon);
+        if (z > 0.12) {
+          final px = c.dx + globeR * math.cos(lat) * math.sin(lon);
+          final py = c.dy - globeR * math.sin(lat);
+          final pos = Offset(px, py);
+          final fade = ((z - 0.12) / 0.88).clamp(0.0, 1.0);
+          canvas.drawCircle(pos, s * (0.012 + 0.008 * fade), hubGlow);
+          canvas.drawCircle(pos, s * 0.0045 * (0.6 + 0.4 * fade), hubCore);
+        }
+      }
+    }
+
+    // 4f. Specular solar highlight & deep 3D terminator crescent shadow.
+    canvas.drawCircle(
+      c,
+      globeR,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.46, -0.48),
+          radius: 0.95,
+          colors: [
+            Colors.white.withValues(alpha: 0.22 + 0.12 * activeMix),
+            Colors.white.withValues(alpha: 0.04),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.34, 0.72],
+        ).createShader(globeRect),
+    );
+    canvas.drawCircle(
+      c,
+      globeR,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.32, -0.34),
+          radius: 1.12,
+          colors: [
+            Colors.transparent,
+            Colors.black.withValues(alpha: 0.18),
+            Colors.black.withValues(alpha: 0.58),
+          ],
+          stops: const [0.46, 0.78, 1.0],
+        ).createShader(globeRect),
+    );
+
+    canvas.restore();
+
+    // 4g. Crisp outer atmospheric Fresnel rim glow around the Earth sphere.
+    canvas.drawCircle(
+      c,
+      globeR,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.013
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.016)
+        ..color = _a(statusAccent, 0.35 + 0.38 * activeMix),
+    );
+
+    // 5. Electric spark head when connecting, or subtle glowing node when connected.
+    final satAngle = vHunt > 0.02 ? (-math.pi / 2 + spin.value * math.pi * 2 + math.pi * (0.95 + 0.95 * vProg)) : (-math.pi / 4);
+    final satPos = Offset(c.dx + math.cos(satAngle) * ringR, c.dy + math.sin(satAngle) * ringR);
+    if (vOn > 0.3 || vHunt > 0.05) {
+      canvas.drawCircle(
+        satPos,
+        s * (vHunt > 0.05 ? 0.068 : 0.048),
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              Colors.white.withValues(alpha: vHunt > 0.05 ? 0.85 : 0.55),
+              _a(Ox.blueIce, 0.55),
+              _a(accent, 0.0),
+            ],
+            stops: const [0.0, 0.42, 1.0],
+          ).createShader(Rect.fromCircle(center: satPos, radius: s * 0.068)),
+      );
+    }
+    canvas.drawCircle(
+      satPos,
+      s * 0.022,
+      Paint()..color = vOn > 0.5 || vHunt > 0.05 ? Colors.white : const Color(0xFF98A2B3),
+    );
+  }
+
+  /// Draws a sleek, simple electric border loader arc riding tightly along [radius].
+  void _drawElectricRing(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    double startAngle,
+    double sweepAngle,
+    double phase,
+    Color outerColor,
+    Color midColor,
+    double intensity,
+    double size,
+  ) {
+    final segments = math.max(36, (sweepAngle * 26).round());
+    final t = phase * math.pi * 16.0;
+    final amp = size * 0.011 * intensity;
+
+    final path = Path();
+    for (var i = 0; i <= segments; i++) {
+      final u = i / segments;
+      final ang = startAngle + sweepAngle * u;
+      final env = math.sin(u * math.pi);
+      final ripple = (math.sin(ang * 14.0 + t) * 0.65 +
+              math.sin(ang * 29.0 - t * 1.4) * 0.35) *
+          amp *
+          env;
+      final r = radius + ripple;
+      final px = center.dx + math.cos(ang) * r;
+      final py = center.dy + math.sin(ang) * r;
+      if (i == 0) {
+        path.moveTo(px, py);
+      } else {
+        path.lineTo(px, py);
+      }
+    }
+
+    // Soft electric border bloom
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size * 0.028
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, size * 0.014)
+        ..color = _a(outerColor, 0.38 * intensity),
+    );
+    // Clean electric border filament
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size * 0.014
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = _a(midColor, 0.85 * intensity),
+    );
+    // Crisp white inner core
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size * 0.006
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = Colors.white.withValues(alpha: 0.94 * intensity),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _EarthOrbPainter old) => old.retrying != retrying;
+}
+
 
 /// Animated pulsing telemetry beacon matching OryvexVPN's `.ox-dot-live`.
 class OryvexPulseDot extends StatefulWidget {
   const OryvexPulseDot({
     super.key,
-    this.color = OryvexColors.success,
+    this.color = Ox.success,
     this.size = 8,
     this.active = true,
   });
@@ -66,7 +1005,7 @@ class _OryvexPulseDotState extends State<OryvexPulseDot>
               AnimatedBuilder(
                 animation: _ctrl,
                 builder: (_, __) {
-                  final t = Curves.easeOutCubic.transform(_ctrl.value);
+                  final t = Ox.easeOut.transform(_ctrl.value);
                   final scale = 1.0 + (t * 1.45);
                   final alpha = (1.0 - t) * 0.65;
                   return Transform.scale(
@@ -102,7 +1041,7 @@ class OryvexDotGridBackground extends StatelessWidget {
   const OryvexDotGridBackground({
     super.key,
     required this.child,
-    this.dotColor = OryvexColors.blueBright,
+    this.dotColor = Ox.blueSoft,
   });
 
   final Widget child;
@@ -125,12 +1064,12 @@ class _DotGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = dotColor.withValues(alpha: 0.11)
+      ..color = dotColor.withValues(alpha: 0.10)
       ..style = PaintingStyle.fill;
-    const step = 26.0;
-    for (double y = 12; y < size.height; y += step) {
-      for (double x = 12; x < size.width; x += step) {
-        canvas.drawCircle(Offset(x, y), 1.05, paint);
+    const step = 28.0;
+    for (double y = 14; y < size.height; y += step) {
+      for (double x = 14; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 1.0, paint);
       }
     }
   }
@@ -140,52 +1079,46 @@ class _DotGridPainter extends CustomPainter {
       oldDelegate.dotColor != dotColor;
 }
 
-/// Framed 3D Earth Telemetry Card matching OryvexVPN's `.ox-globe-frame`.
+/// Framed OryvexVPN Earth / Solar-System Orb Card (clickable to Launch/Stop!).
 class OryvexGlobeFrame extends StatelessWidget {
   const OryvexGlobeFrame({
     super.key,
     required this.isActive,
     required this.statusLabel,
-    this.globeSize = 230,
+    this.onTapOrb,
+    this.globeSize = 240,
   });
 
   final bool isActive;
   final String statusLabel;
+  final VoidCallback? onTapOrb;
   final double globeSize;
 
   @override
   Widget build(BuildContext context) {
-    final accent = isActive ? OryvexColors.success : OryvexColors.bluePrimary;
+    final accent = isActive ? Ox.success : Ox.blue;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
+      duration: Ox.medium,
+      curve: Ox.easeOut,
       decoration: BoxDecoration(
         color: OryvexColors.bgSurface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(
           color: isActive
-              ? OryvexColors.success.withValues(alpha: 0.45)
-              : OryvexColors.borderStrong,
+              ? Ox.success.withValues(alpha: 0.45)
+              : Ox.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 34,
-            offset: const Offset(0, 14),
-          ),
-        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Top Telemetry Header Bar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             decoration: const BoxDecoration(
               color: OryvexColors.bgElevated,
               border: Border(
-                bottom: BorderSide(color: OryvexColors.borderMuted, width: 1),
+                bottom: BorderSide(color: Ox.hairlineSoft, width: 1),
               ),
             ),
             child: Row(
@@ -193,7 +1126,7 @@ class OryvexGlobeFrame extends StatelessWidget {
                 OryvexPulseDot(color: accent, size: 7.5, active: true),
                 const SizedBox(width: 6),
                 Text(
-                  'Oryvex Presence Mesh',
+                  'Oryvex Presence Orb',
                   style: OryvexTheme.sans(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -206,32 +1139,32 @@ class OryvexGlobeFrame extends StatelessWidget {
                   style: OryvexTheme.mono(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: isActive
-                        ? OryvexColors.success
-                        : OryvexColors.textSecondary,
+                    color: isActive ? Ox.success : OryvexColors.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
-          // 3D Interactive Earth Canvas
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Center(
-              child: OryvexEarthGlobe(
+              child: OryvexLaunchOrb(
+                state: isActive
+                    ? LauncherOrbState.connected
+                    : LauncherOrbState.stopped,
+                progress: isActive ? 1.0 : 0.0,
+                onTap: onTapOrb,
                 size: globeSize,
-                isActive: isActive,
               ),
             ),
           ),
-          // Bottom Capability Strip
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: const BoxDecoration(
               color: OryvexColors.bgElevated,
               border: Border(
-                top: BorderSide(color: OryvexColors.borderMuted, width: 1),
+                top: BorderSide(color: Ox.hairlineSoft, width: 1),
               ),
             ),
             child: Wrap(
@@ -239,10 +1172,9 @@ class OryvexGlobeFrame extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: const [
+                _MiniCapabilityChip(label: 'Tap Orb to Toggle'),
                 _MiniCapabilityChip(label: 'Win32 Native'),
                 _MiniCapabilityChip(label: 'Zero .NET'),
-                _MiniCapabilityChip(label: 'Zero Overhead'),
-                _MiniCapabilityChip(label: 'Discord RPC'),
               ],
             ),
           ),
@@ -264,7 +1196,7 @@ class _MiniCapabilityChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: OryvexColors.bgSurface,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: OryvexColors.borderMuted),
+        border: Border.all(color: Ox.hairlineSoft),
       ),
       child: Text(
         label,
@@ -276,353 +1208,4 @@ class _MiniCapabilityChip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Interactive 3D Rotating Earth Globe (drag-to-spin + 60fps auto rotation).
-class OryvexEarthGlobe extends StatefulWidget {
-  const OryvexEarthGlobe({
-    super.key,
-    this.size = 240,
-    this.isActive = false,
-  });
-
-  final double size;
-  final bool isActive;
-
-  @override
-  State<OryvexEarthGlobe> createState() => _OryvexEarthGlobeState();
-}
-
-class _OryvexEarthGlobeState extends State<OryvexEarthGlobe>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ticker;
-  double _rotLon = 0.35;
-  double _rotLat = 0.24;
-  double _velLon = 0.0045;
-  bool _dragging = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 60),
-    )
-      ..addListener(_onTick)
-      ..repeat();
-  }
-
-  void _onTick() {
-    if (!_dragging) {
-      final baseSpeed = widget.isActive ? 0.0068 : 0.0038;
-      _velLon += (baseSpeed - _velLon) * 0.04;
-      _rotLon += _velLon;
-    }
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _ticker.removeListener(_onTick);
-    _ticker.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: _dragging
-          ? SystemMouseCursors.grabbing
-          : SystemMouseCursors.grab,
-      child: GestureDetector(
-        onPanStart: (_) => setState(() => _dragging = true),
-        onPanUpdate: (details) {
-          setState(() {
-            _rotLon += details.delta.dx * 0.0085;
-            _rotLat = (_rotLat + details.delta.dy * 0.0065).clamp(-0.95, 0.95);
-            _velLon = details.delta.dx * 0.006;
-          });
-        },
-        onPanEnd: (_) => setState(() => _dragging = false),
-        child: SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: CustomPaint(
-            painter: _EarthGlobePainter(
-              rotLon: _rotLon,
-              rotLat: _rotLat,
-              pulsePhase: (_ticker.value * 24) % 1.0,
-              accent: widget.isActive
-                  ? OryvexColors.success
-                  : OryvexColors.bluePrimary,
-              glow: widget.isActive
-                  ? const Color(0xFF34D399)
-                  : OryvexColors.cyanAccent,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Pt3 {
-  const _Pt3(this.x, this.y, this.z);
-  final double x;
-  final double y;
-  final double z;
-}
-
-class _EarthGlobePainter extends CustomPainter {
-  const _EarthGlobePainter({
-    required this.rotLon,
-    required this.rotLat,
-    required this.pulsePhase,
-    required this.accent,
-    required this.glow,
-  });
-
-  final double rotLon;
-  final double rotLat;
-  final double pulsePhase;
-  final Color accent;
-  final Color glow;
-
-  // Simplified world continent polygons (lat, lon in degrees)
-  static const List<List<List<double>>> _continents = [
-    // North America
-    [
-      [60, -140], [66, -125], [60, -95], [52, -78], [45, -62],
-      [30, -82], [20, -90], [16, -98], [28, -112], [44, -124], [55, -135],
-    ],
-    // South America
-    [
-      [10, -75], [8, -60], [-5, -36], [-22, -42], [-42, -62],
-      [-54, -70], [-36, -73], [-14, -77], [2, -79],
-    ],
-    // Europe
-    [
-      [37, -9], [44, -2], [54, 4], [62, 10], [68, 26], [62, 42],
-      [50, 40], [42, 28], [38, 16], [42, 4],
-    ],
-    // Africa
-    [
-      [34, -8], [32, 12], [30, 32], [12, 48], [-10, 40],
-      [-34, 20], [-28, 14], [4, 6], [14, -16],
-    ],
-    // Asia
-    [
-      [66, 42], [70, 95], [64, 150], [44, 142], [24, 120],
-      [10, 104], [18, 82], [24, 62], [36, 46], [50, 42],
-    ],
-    // Australia
-    [
-      [-14, 128], [-16, 144], [-34, 150], [-38, 140], [-32, 116], [-20, 118],
-    ],
-  ];
-
-  // Global presence edge beacons (lat, lon)
-  static const List<List<double>> _nodes = [
-    [38.9, -77.0], // US East
-    [37.7, -122.4], // US West
-    [50.1, 8.6], // Frankfurt
-    [51.5, -0.1], // London
-    [35.7, 139.7], // Tokyo
-    [1.3, 103.8], // Singapore
-    [25.2, 55.3], // Dubai
-    [-23.5, -46.6], // Sao Paulo
-    [-33.8, 151.2], // Sydney
-  ];
-
-  static const List<List<int>> _arcs = [
-    [0, 2],
-    [2, 6],
-    [6, 5],
-    [5, 4],
-    [0, 1],
-    [3, 7],
-    [5, 8],
-  ];
-
-  _Pt3 _project(double latDeg, double lonDeg, double r) {
-    final lat = latDeg * math.pi / 180.0;
-    final lon = lonDeg * math.pi / 180.0 + rotLon;
-    final cosLat = math.cos(lat);
-    final x0 = r * cosLat * math.sin(lon);
-    final y0 = -r * math.sin(lat);
-    final z0 = r * cosLat * math.cos(lon);
-
-    final cosT = math.cos(rotLat);
-    final sinT = math.sin(rotLat);
-    final y1 = y0 * cosT - z0 * sinT;
-    final z1 = y0 * sinT + z0 * cosT;
-    return _Pt3(x0, y1, z1);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final r = math.min(cx, cy) * 0.88;
-    final center = Offset(cx, cy);
-
-    // Outer ambient halo
-    final haloPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          accent.withValues(alpha: 0.22),
-          accent.withValues(alpha: 0.04),
-          Colors.transparent,
-        ],
-        stops: const [0.55, 0.82, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: r * 1.16));
-    canvas.drawCircle(center, r * 1.16, haloPaint);
-
-    // Sphere body
-    final spherePaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.35, -0.35),
-        radius: 1.05,
-        colors: [
-          const Color(0xFF132038),
-          const Color(0xFF070C16),
-          const Color(0xFF04060A),
-        ],
-      ).createShader(Rect.fromCircle(center: center, radius: r));
-    canvas.drawCircle(center, r, spherePaint);
-
-    // Clip interior to globe sphere
-    canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: center, radius: r)));
-
-    // Latitude & Longitude wireframe grid
-    final gridPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8
-      ..color = glow.withValues(alpha: 0.14);
-
-    for (int lat = -60; lat <= 60; lat += 30) {
-      final path = Path();
-      bool started = false;
-      for (int lon = -180; lon <= 180; lon += 10) {
-        final p = _project(lat.toDouble(), lon.toDouble(), r);
-        if (p.z >= 0) {
-          if (!started) {
-            path.moveTo(cx + p.x, cy + p.y);
-            started = true;
-          } else {
-            path.lineTo(cx + p.x, cy + p.y);
-          }
-        } else {
-          started = false;
-        }
-      }
-      canvas.drawPath(path, gridPaint);
-    }
-
-    for (int lon = 0; lon < 360; lon += 30) {
-      final path = Path();
-      bool started = false;
-      for (int lat = -80; lat <= 80; lat += 10) {
-        final p = _project(lat.toDouble(), lon.toDouble(), r);
-        if (p.z >= 0) {
-          if (!started) {
-            path.moveTo(cx + p.x, cy + p.y);
-            started = true;
-          } else {
-            path.lineTo(cx + p.x, cy + p.y);
-          }
-        } else {
-          started = false;
-        }
-      }
-      canvas.drawPath(path, gridPaint);
-    }
-
-    // Continents
-    final landFill = Paint()
-      ..style = PaintingStyle.fill
-      ..color = accent.withValues(alpha: 0.24);
-    final landStroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1
-      ..color = glow.withValues(alpha: 0.55);
-
-    for (final poly in _continents) {
-      final projected = poly.map((ll) => _project(ll[0], ll[1], r)).toList();
-      final avgZ = projected.fold<double>(0, (s, p) => s + p.z) / projected.length;
-      if (avgZ < -r * 0.15) continue;
-      final path = Path();
-      for (int i = 0; i < projected.length; i++) {
-        final pt = projected[i];
-        if (i == 0) {
-          path.moveTo(cx + pt.x, cy + pt.y);
-        } else {
-          path.lineTo(cx + pt.x, cy + pt.y);
-        }
-      }
-      path.close();
-      canvas.drawPath(path, landFill);
-      canvas.drawPath(path, landStroke);
-    }
-
-    // Curved orbital arcs between visible nodes
-    final arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3
-      ..color = glow.withValues(alpha: 0.52);
-
-    for (final pair in _arcs) {
-      final a = _nodes[pair[0]];
-      final b = _nodes[pair[1]];
-      final pa = _project(a[0], a[1], r);
-      final pb = _project(b[0], b[1], r);
-      if (pa.z < 0 && pb.z < 0) continue;
-      final midLat = (a[0] + b[0]) / 2;
-      final midLon = (a[1] + b[1]) / 2;
-      final pm = _project(midLat, midLon, r * 1.18);
-      final path = Path()
-        ..moveTo(cx + pa.x, cy + pa.y)
-        ..quadraticBezierTo(cx + pm.x, cy + pm.y, cx + pb.x, cy + pb.y);
-      canvas.drawPath(path, arcPaint);
-    }
-
-    // Pulsing edge beacons
-    for (int i = 0; i < _nodes.length; i++) {
-      final n = _nodes[i];
-      final p = _project(n[0], n[1], r);
-      if (p.z < 0) continue;
-      final pos = Offset(cx + p.x, cy + p.y);
-      final phase = (pulsePhase + i * 0.13) % 1.0;
-      canvas.drawCircle(
-        pos,
-        2.5 + phase * 8.5,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.1
-          ..color = glow.withValues(alpha: (1.0 - phase) * 0.7),
-      );
-      canvas.drawCircle(pos, 2.8, Paint()..color = glow);
-      canvas.drawCircle(pos, 1.3, Paint()..color = Colors.white);
-    }
-
-    canvas.restore();
-
-    // Crisp obsidian rim border
-    canvas.drawCircle(
-      center,
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = glow.withValues(alpha: 0.38),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _EarthGlobePainter oldDelegate) =>
-      oldDelegate.rotLon != rotLon ||
-      oldDelegate.rotLat != rotLat ||
-      oldDelegate.pulsePhase != pulsePhase ||
-      oldDelegate.accent != accent;
 }
