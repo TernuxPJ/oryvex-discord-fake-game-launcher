@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/TernuxPJ/oryvex-discord-fake-game-launcher/main/assets/icon.png" alt="Oryvex Discord Launcher" width="120" />
+  <img src="assets/logo/oryvex_logo_256.png" alt="Oryvex Discord Launcher" width="128" />
 </p>
 
 <h1 align="center">Oryvex Discord Fake Game Launcher</h1>
